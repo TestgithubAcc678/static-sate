@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Строгий классный журнал</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f6f9;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        h1 {
+            margin-top: 0;
+            color: #2c3e50;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .badge {
+            font-size: 14px;
+            background: #e74c3c;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+        }
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        input[type="text"] {
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            flex: 1;
+            min-width: 200px;
+        }
+        button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        .btn-primary {
+            background-color: #2c3e50;
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #1a252f;
+        }
+        .btn-danger {
+            background-color: #e74c3c;
+            color: white;
+        }
+        .btn-danger:hover {
+            background-color: #c0392b;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        th, td {
+            border: 1px solid #dfe6e9;
+            padding: 12px;
+            text-align: center;
+        }
+        th {
+            background-color: #ecf0f1;
+            color: #2c3e50;
+        }
+        td:first-child, th:first-child {
+            text-align: left;
+            font-weight: 500;
+        }
+        .grade {
+            display: inline-block;
+            width: 28px;
+            height: 28px;
+            line-height: 28px;
+            border-radius: 50%;
+            font-weight: bold;
+            margin: 2px;
+            color: white;
+            cursor: pointer;
+        }
+        .grade-2 {
+            background-color: #e74c3c;
+        }
+        .grade-3 {
+            background-color: #f39c12;
+        }
+        .action-btns button {
+            padding: 6px 12px;
+            margin: 0 3px;
+            font-size: 14px;
+        }
+        .btn-2 {
+            background-color: #e74c3c;
+            color: white;
+        }
+        .btn-3 {
+            background-color: #f39c12;
+            color: white;
+        }
+        .btn-45 {
+            background-color: #bdc3c7;
+            color: #7f8c8d;
+        }
+        #toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #2c3e50;
+            color: #fff;
+            padding: 12px 20px;
+            border-radius: 6px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+            max-width: 300px;
+        }
+        #toast.show {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>
+        Классный журнал (11 «Б»)
+        <span class="badge">Режим: Максимальная строгость</span>
+    </h1>
+
+    <div class="controls">
+        <input type="text" id="studentName" placeholder="Фамилия и имя ученика...">
+        <button class="btn-primary" onclick="addStudent()">Добавить ученика</button>
+        <button class="btn-danger" onclick="clearJournal()">Очистить всё</button>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Ученик</th>
+                <th>Оценки (нажмите, чтобы удалить)</th>
+                <th>Средний балл</th>
+                <th>Поставить оценку</th>
+            </tr>
+        </thead>
+        <tbody id="journalBody">
+            <!-- Строки генерируются через JS -->
+        </tbody>
+    </table>
+</div>
+
+<div id="toast">Сообщение</div>
+
+<script>
+    // Начальный список учеников, если localStorage пуст
+    const defaultStudents = [
+        { name: "Иванов Иван", grades: [2, 2, 3, 2] },
+        { name: "Петрова Анна", grades: [2, 2, 2] },
+        { name: "Сидоров Алексей", grades: [3, 2, 2, 2] }
+    ];
+
+    let students = JSON.parse(localStorage.getItem('strictJournal')) || defaultStudents;
+
+    const excusesForThree = [
+        "Вы уверены? Это слишком щедро!",
+        "Точно тройка? Может, всё-таки два?",
+        "Ладно, закрываем глаза и ставим 3...",
+        "Сегодня магнитные бури, учитель добрый: +3."
+    ];
+
+    const strictRejections = [
+        "Ошибка 403: Оценки «4» и «5» запрещены уставом!",
+        "Невозможно. Пятёрку знает только учитель, а на четвёрку никто не тянет.",
+        "Сработала защита от завышения оценок! Поставлена двойка.",
+        "Хорошая попытка, но нет. Держите «2»."
+    ];
+
+    function showToast(msg) {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+
+    function saveAndRender() {
+        localStorage.setItem('strictJournal', JSON.stringify(students));
+        renderTable();
+    }
+
+    function addStudent() {
+        const input = document.getElementById('studentName');
+        const name = input.value.trim();
+        if (!name) return;
+        // Новеньким сразу ставим авансом двойку
+        students.push({ name: name, grades: [2] });
+        input.value = '';
+        showToast(`${name} добавлен(а). Авансом выставлена «2».`);
+        saveAndRender();
+    }
+
+    function addGrade(index, grade) {
+        if (grade === 2) {
+            students[index].grades.push(2);
+            showToast(`Выставлена заслуженная двойка.`);
+        } else if (grade === 3) {
+            // Тройка ставится с шансом 50%, иначе превращается в 2
+            if (Math.random() > 0.5) {
+                students[index].grades.push(3);
+                const msg = excusesForThree[Math.floor(Math.random() * excusesForThree.length)];
+                showToast(msg);
+            } else {
+                students[index].grades.push(2);
+                showToast(`Рука дрогнула: вместо тройки поставилась двойка!`);
+            }
+        } else {
+            // Попытка поставить 4 или 5 всегда превращается в 2
+            students[index].grades.push(2);
+            const msg = strictRejections[Math.floor(Math.random() * strictRejections.length)];
+            showToast(msg);
+        }
+        saveAndRender();
+    }
+
+    function removeGrade(studentIndex, gradeIndex) {
+        students[studentIndex].grades.splice(gradeIndex, 1);
+        saveAndRender();
+    }
+
+    function calculateAverage(grades) {
+        if (grades.length === 0) return "2.00"; // Даже без оценок средний балл 2
+        const sum = grades.reduce((a, b) => a + b, 0);
+        return (sum / grades.length).toFixed(2);
+    }
+
+    function clearJournal() {
+        if (confirm("Сбросить журнал до стандартного списка двоечников?")) {
+            students = JSON.parse(JSON.stringify(defaultStudents));
+            saveAndRender();
+        }
+    }
+
+    function renderTable() {
+        const tbody = document.getElementById('journalBody');
+        tbody.innerHTML = '';
+
+        students.forEach((student, sIndex) => {
+            const tr = document.createElement('tr');
+
+            // Имя
+            const tdName = document.createElement('td');
+            tdName.textContent = student.name;
+            tr.appendChild(tdName);
+
+            // Оценки
+            const tdGrades = document.createElement('td');
+            student.grades.forEach((g, gIndex) => {
+                const span = document.createElement('span');
+                span.className = `grade grade-${g}`;
+                span.textContent = g;
+                span.title = "Нажмите, чтобы удалить оценку";
+                span.onclick = () => removeGrade(sIndex, gIndex);
+                tdGrades.appendChild(span);
+            });
+            tr.appendChild(tdGrades);
+
+            // Средний балл
+            const tdAvg = document.createElement('td');
+            tdAvg.textContent = calculateAverage(student.grades);
+            tdAvg.style.fontWeight = 'bold';
+            tr.appendChild(tdAvg);
+
+            // Кнопки
+            const tdActions = document.createElement('td');
+            tdActions.className = 'action-btns';
+
+            const btn2 = document.createElement('button');
+            btn2.className = 'btn-2';
+            btn2.textContent = '+2';
+            btn2.onclick = () => addGrade(sIndex, 2);
+
+            const btn3 = document.createElement('button');
+            btn3.className = 'btn-3';
+            btn3.textContent = '+3?';
+            btn3.title = 'Попытаться поставить тройку (шанс 50%)';
+            btn3.onclick = () => addGrade(sIndex, 3);
+
+            const btn45 = document.createElement('button');
+            btn45.className = 'btn-45';
+            btn45.textContent = '+4 / +5';
+            btn45.onclick = () => addGrade(sIndex, 5);
+
+            tdActions.appendChild(btn2);
+            tdActions.appendChild(btn3);
+            tdActions.appendChild(btn45);
+            tr.appendChild(tdActions);
+
+            tbody.appendChild(tr);
+        });
+    }
+
+    renderTable();
+</script>
+
+</body>
+</html>
